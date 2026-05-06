@@ -1,0 +1,19 @@
+{
+  "name": "ai-cover-letter",
+  "version": "1.0.0",
+  "description": "AI cover letter generator with a vanilla HTML/CSS/JS UI and a tiny Node proxy to Google Gemini.",
+  "private": true,
+  "type": "commonjs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
