@@ -5,8 +5,8 @@ const express = require('express');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const GROQ_MODEL = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+const GROQ_API_KEY = process.env.GROQ_API_KEY;
 
 app.use(express.json({ limit: '64kb' }));
 app.use(express.static(path.join(__dirname)));
@@ -40,9 +40,9 @@ function buildUserPrompt(form) {
 }
 
 app.post('/api/generate', async (req, res) => {
-  if (!GEMINI_API_KEY) {
+  if (!GROQ_API_KEY) {
     return res.status(500).json({
-      error: 'Server is missing GEMINI_API_KEY. Copy .env.example to .env and add your key.',
+      error: 'Server is missing GROQ_API_KEY. Copy .env.example to .env and add your key.',
     });
   }
 
@@ -53,67 +53,54 @@ app.post('/api/generate', async (req, res) => {
     });
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    GEMINI_MODEL,
-  )}:generateContent`;
-
   const body = {
-    systemInstruction: {
-      role: 'system',
-      parts: [{ text: SYSTEM_PROMPT }],
-    },
-    contents: [
-      {
-        role: 'user',
-        parts: [{ text: buildUserPrompt(form) }],
-      },
+    model: GROQ_MODEL,
+    messages: [
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: buildUserPrompt(form) },
     ],
-    generationConfig: {
-      temperature: 0.7,
-      topP: 0.95,
-      maxOutputTokens: 1024,
-    },
+    temperature: 0.7,
+    max_tokens: 1024,
   };
 
   try {
-    const apiResponse = await fetch(endpoint, {
+    const apiResponse = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-goog-api-key': GEMINI_API_KEY,
+        Authorization: `Bearer ${GROQ_API_KEY}`,
       },
       body: JSON.stringify(body),
     });
 
     if (!apiResponse.ok) {
       const errText = await apiResponse.text();
-      console.error('[gemini] error', apiResponse.status, errText);
+      console.error('[groq] error', apiResponse.status, errText);
       return res.status(502).json({
-        error: `Gemini request failed (${apiResponse.status}). Check your API key, model name, and quota.`,
+        error: `Groq request failed (${apiResponse.status}). Check your API key, model name, and rate limits.`,
       });
     }
 
     const data = await apiResponse.json();
-    const parts = data?.candidates?.[0]?.content?.parts || [];
-    const coverLetter = parts.map((p) => p?.text || '').join('').trim();
+    const coverLetter = (data?.choices?.[0]?.message?.content || '').trim();
 
     if (!coverLetter) {
-      const finishReason = data?.candidates?.[0]?.finishReason;
+      const finish = data?.choices?.[0]?.finish_reason;
       return res.status(502).json({
-        error: `Gemini returned no text${finishReason ? ` (finishReason: ${finishReason})` : ''}.`,
+        error: `Groq returned no text${finish ? ` (finish_reason: ${finish})` : ''}.`,
       });
     }
 
     return res.json({ coverLetter });
   } catch (err) {
-    console.error('[gemini] network error', err);
-    return res.status(500).json({ error: 'Network error contacting Gemini.' });
+    console.error('[groq] network error', err);
+    return res.status(500).json({ error: 'Network error contacting Groq.' });
   }
 });
 
 app.listen(PORT, () => {
   console.log(`AI Cover Letter app running at http://localhost:${PORT}`);
-  if (!GEMINI_API_KEY) {
-    console.warn('Warning: GEMINI_API_KEY is not set. Generation requests will fail.');
+  if (!GROQ_API_KEY) {
+    console.warn('Warning: GROQ_API_KEY is not set. Generation requests will fail.');
   }
 });

@@ -1,7 +1,7 @@
 {
   "name": "ai-cover-letter",
   "version": "1.0.0",
-  "description": "AI cover letter generator with a vanilla HTML/CSS/JS UI and a tiny Node proxy to Google Gemini.",
+  "description": "AI cover letter generator with a vanilla HTML/CSS/JS UI and a tiny Node proxy to Groq.",
   "private": true,
   "type": "commonjs",
   "main": "server.js",
